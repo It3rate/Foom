@@ -20,7 +20,7 @@ public class Number : IMathElement
   public static int NextNumberId() => _numberCounter++;
   public int CreationIndex => Id - (int)Kind - 1;
 
-  public Brain Brain => Trait?.MyBrain;
+  public Brain Brain => Trait?.MyBrain ?? Brain.ActiveBrain;
   public Trait Trait => Domain.Trait;
   #endregion
   public bool IsDirty { get => Focal.IsDirty; set => Focal.IsDirty = value; } // todo: no dirty flags

@@ -6,6 +6,8 @@ namespace NumbersCore.CoreConcepts.Complexity;
 /// An expression: left op right → result, evaluated within a complexity space.
 /// Extends CBox with operation semantics.
 ///
+/// All values are tick-based (longs). Operations work on CValue (tick components).
+///
 /// Corresponds to the Expr interface from the outline, which extends Box:
 ///   Left      → Left CBox
 ///   Right     → Right CBox (optional for unary)
@@ -34,7 +36,7 @@ public class CExpr : CBox
     }
 
     /// <summary>
-    /// Evaluate the expression and return the result as a CValue.
+    /// Evaluate the expression and return the result as a CValue (tick-based).
     /// The result space is the same as the left operand's space.
     /// </summary>
     public CValue Evaluate()
@@ -81,12 +83,12 @@ public class CExpr : CBox
     }
 
     // ================================================================
-    //  HELPER OPERATIONS
+    //  HELPER OPERATIONS — work directly on long[] components
     // ================================================================
 
     private static CValue ExtractUnit(CValue val)
     {
-        var comps = new double[val.Space.Dims];
+        var comps = new long[val.Space.Dims];
         for (int i = 0; i < val.Space.Dims; i++)
         {
             if (val.Space.Axes[i].Direction == +1)
@@ -97,7 +99,7 @@ public class CExpr : CBox
 
     private static CValue ExtractUnot(CValue val)
     {
-        var comps = new double[val.Space.Dims];
+        var comps = new long[val.Space.Dims];
         for (int i = 0; i < val.Space.Dims; i++)
         {
             if (val.Space.Axes[i].Direction == -1)
@@ -108,7 +110,7 @@ public class CExpr : CBox
 
     private static CValue MirrorUnit(CValue val)
     {
-        var comps = (double[])val.Components.Clone();
+        var comps = (long[])val.Components.Clone();
         for (int i = 0; i < val.Space.Dims; i++)
         {
             if (val.Space.Axes[i].Direction == +1)
@@ -119,7 +121,7 @@ public class CExpr : CBox
 
     private static CValue MirrorUnot(CValue val)
     {
-        var comps = (double[])val.Components.Clone();
+        var comps = (long[])val.Components.Clone();
         for (int i = 0; i < val.Space.Dims; i++)
         {
             if (val.Space.Axes[i].Direction == -1)

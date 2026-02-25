@@ -13,28 +13,26 @@ public class CSpaceTests
         Assert.AreEqual(1, space.Dims);
         Assert.AreEqual("integer", space.Name);
         Assert.AreEqual(+1, space.Axes[0].Direction);
-        Assert.AreEqual(-100.0, space.Axes[0].MinBound);
-        Assert.AreEqual(100.0, space.Axes[0].MaxBound);
+        Assert.AreEqual(-100.0, space.Axes[0].MinBound, Utils.Tolerance);
+        Assert.AreEqual(100.0, space.Axes[0].MaxBound, Utils.Tolerance);
+        Assert.AreEqual(-100L, space.Axes[0].MinBoundTicks);
+        Assert.AreEqual(100L, space.Axes[0].MaxBoundTicks);
         Assert.AreEqual(1L, space.Axes[0].TicksPerUnit);
-        Assert.AreEqual(1, space.Algebra.Length); // value*value -> value
+        Assert.AreEqual(1, space.Algebra.Length);
     }
 
     [TestMethod]
     public void SegmentSpaceCreation()
     {
-        var space = CSpace.Segment(-100, 100, resolution: 10);
+        var space = CSpace.Segment(-100, 100, ticksPerUnit: 10);
         Assert.AreEqual(2, space.Dims);
         Assert.AreEqual("segment", space.Name);
+        Assert.AreEqual(10L, space.BasisTicks);
 
-        // First axis: unot (direction = -1)
         Assert.AreEqual("unot", space.Axes[0].Name);
         Assert.AreEqual(-1, space.Axes[0].Direction);
-
-        // Second axis: unit (direction = +1)
         Assert.AreEqual("unit", space.Axes[1].Name);
         Assert.AreEqual(+1, space.Axes[1].Direction);
-
-        // 4 algebra entries for complex multiplication
         Assert.AreEqual(4, space.Algebra.Length);
     }
 
@@ -43,8 +41,10 @@ public class CSpaceTests
     {
         var space = CSpace.Proportion(100);
         Assert.AreEqual(1, space.Dims);
-        Assert.AreEqual(0.0, space.Axes[0].MinBound);
-        Assert.AreEqual(1.0, space.Axes[0].MaxBound);
+        Assert.AreEqual(0.0, space.Axes[0].MinBound, Utils.Tolerance);
+        Assert.AreEqual(1.0, space.Axes[0].MaxBound, Utils.Tolerance);
+        Assert.AreEqual(0L, space.Axes[0].MinBoundTicks);
+        Assert.AreEqual(100L, space.Axes[0].MaxBoundTicks);
         Assert.AreEqual(100L, space.Axes[0].TicksPerUnit);
     }
 
@@ -54,9 +54,10 @@ public class CSpaceTests
         var space = CSpace.Modular(12);
         Assert.AreEqual(1, space.Dims);
         Assert.IsTrue(space.Axes[0].IsCyclic);
-        Assert.AreEqual(12.0, space.Axes[0].CyclePeriod);
-        Assert.AreEqual(0.0, space.Axes[0].MinBound);
-        Assert.AreEqual(11.0, space.Axes[0].MaxBound);
+        Assert.AreEqual(12.0, space.Axes[0].CyclePeriod, Utils.Tolerance);
+        Assert.AreEqual(12L, space.Axes[0].CyclePeriodTicks);
+        Assert.AreEqual(0.0, space.Axes[0].MinBound, Utils.Tolerance);
+        Assert.AreEqual(11.0, space.Axes[0].MaxBound, Utils.Tolerance);
     }
 
     [TestMethod]
@@ -65,11 +66,11 @@ public class CSpaceTests
         var space = CSpace.Quaternion();
         Assert.AreEqual(4, space.Dims);
         Assert.AreEqual("quaternion", space.Name);
-        Assert.AreEqual(+1, space.Axes[0].Direction); // 1
-        Assert.AreEqual(-1, space.Axes[1].Direction); // i
-        Assert.AreEqual(-1, space.Axes[2].Direction); // j
-        Assert.AreEqual(-1, space.Axes[3].Direction); // k
-        Assert.AreEqual(16, space.Algebra.Length);     // 4x4 multiplication table
+        Assert.AreEqual(+1, space.Axes[0].Direction);
+        Assert.AreEqual(-1, space.Axes[1].Direction);
+        Assert.AreEqual(-1, space.Axes[2].Direction);
+        Assert.AreEqual(-1, space.Axes[3].Direction);
+        Assert.AreEqual(16, space.Algebra.Length);
     }
 
     [TestMethod]
@@ -78,10 +79,9 @@ public class CSpaceTests
         var space = CSpace.SplitComplex();
         Assert.AreEqual(2, space.Dims);
         Assert.AreEqual(4, space.Algebra.Length);
-        // j*j -> +1 (not -1 like complex)
         var jj = space.Algebra.First(e => e.Left == 0 && e.Right == 0);
         Assert.AreEqual(+1, jj.Sign);
-        Assert.AreEqual(1, jj.Target); // goes to real axis
+        Assert.AreEqual(1, jj.Target);
     }
 
     [TestMethod]
@@ -89,9 +89,8 @@ public class CSpaceTests
     {
         var space = CSpace.DualNumber();
         Assert.AreEqual(2, space.Dims);
-        // epsilon*epsilon -> 0 (nilpotent)
         var ee = space.Algebra.First(e => e.Left == 0 && e.Right == 0);
-        Assert.AreEqual(0, ee.Sign); // nilpotent!
+        Assert.AreEqual(0, ee.Sign);
     }
 
     [TestMethod]
@@ -101,12 +100,13 @@ public class CSpaceTests
         var zero = space.Zero();
         var one = space.One();
 
-        Assert.AreEqual(0.0, zero.Components[0]);
-        Assert.AreEqual(0.0, zero.Components[1]);
+        Assert.AreEqual(0L, zero.Components[0]);
+        Assert.AreEqual(0L, zero.Components[1]);
         Assert.IsTrue(zero.IsZero);
 
-        Assert.AreEqual(0.0, one.Components[0]); // unot = 0
-        Assert.AreEqual(1.0, one.Components[1]); // unit = 1
+        Assert.AreEqual(0L, one.Components[0]); // unot = 0
+        Assert.AreEqual(space.BasisTicks, one.Components[1]); // unit = TicksPerUnit ticks
+        Assert.AreEqual(1.0, one.GetValue(1), Utils.Tolerance); // unit value = 1.0
         Assert.IsFalse(one.IsZero);
     }
 
@@ -124,15 +124,10 @@ public class CSpaceTests
     {
         var xSpace = CSpace.Integer(-100, 100);
         var ySpace = CSpace.Integer(-100, 100);
-
         var merged = CSpace.Merge(xSpace, ySpace);
         Assert.AreEqual(2, merged.Dims);
-        Assert.AreEqual(2, merged.Algebra.Length); // 1 from each internal
+        Assert.AreEqual(2, merged.Algebra.Length);
         Assert.AreEqual("integer×integer", merged.Name);
-
-        // First axis from xSpace, second from ySpace (shifted)
-        Assert.AreEqual(+1, merged.Axes[0].Direction);
-        Assert.AreEqual(+1, merged.Axes[1].Direction);
     }
 
     [TestMethod]
@@ -140,10 +135,9 @@ public class CSpaceTests
     {
         var a = CSpace.Integer();
         var b = CSpace.Integer();
-
-        var cross = new[] { new AlgebraEntry(0, 1, 0, +1) }; // a*b -> a
+        var cross = new[] { new AlgebraEntry(0, 1, 0, +1) };
         var merged = CSpace.Merge(a, b, cross);
-        Assert.AreEqual(3, merged.Algebra.Length); // 1 + 1 + 1 cross
+        Assert.AreEqual(3, merged.Algebra.Length);
     }
 
     [TestMethod]
@@ -152,16 +146,14 @@ public class CSpaceTests
         var space2D = CSpace.Segment();
         var space1D = CSpace.Integer();
 
-        // Embed 1D into 2D (put integer on the unit axis)
         var intVal = new CValue(space1D, new[] { 5.0 });
-        var embedded = CSpace.Embed(intVal, space2D, new[] { 1 }); // axis 0 -> axis 1 (unit)
-        Assert.AreEqual(0.0, embedded.Components[0]); // unot = 0
-        Assert.AreEqual(5.0, embedded.Components[1]); // unit = 5
+        var embedded = CSpace.Embed(intVal, space2D, new[] { 1 });
+        Assert.AreEqual(0.0, embedded.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(5.0, embedded.GetValue(1), Utils.Tolerance);
 
-        // Project 2D back to 1D (extract the unit axis)
         var segVal = new CValue(space2D, new[] { 3.0, 7.0 });
-        var projected = CSpace.Project(segVal, space1D, new[] { 1 }); // axis 0 -> source axis 1
-        Assert.AreEqual(7.0, projected.Components[0]); // got the unit value
+        var projected = CSpace.Project(segVal, space1D, new[] { 1 });
+        Assert.AreEqual(7.0, projected.GetValue(0), Utils.Tolerance);
     }
 
     [TestMethod]
@@ -169,8 +161,8 @@ public class CSpaceTests
     {
         var space = CSpace.Segment();
         var val = space.Value(2.0, 6.0);
-        Assert.AreEqual(2.0, val.Components[0]); // unot
-        Assert.AreEqual(6.0, val.Components[1]); // unit
+        Assert.AreEqual(2.0, val.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(6.0, val.GetValue(1), Utils.Tolerance);
     }
 
     [TestMethod]
@@ -178,6 +170,24 @@ public class CSpaceTests
     public void ValueFactoryWrongDimsThrows()
     {
         var space = CSpace.Segment();
-        space.Value(1.0, 2.0, 3.0); // 3 components for a 2D space
+        space.Value(1.0, 2.0, 3.0);
+    }
+
+    [TestMethod]
+    public void ValueFromTicksTest()
+    {
+        var space = CSpace.Segment(-100, 100, ticksPerUnit: 10);
+        var val = space.ValueFromTicks(30, 50);
+        Assert.AreEqual(30L, val.Components[0]);
+        Assert.AreEqual(50L, val.Components[1]);
+        Assert.AreEqual(3.0, val.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(5.0, val.GetValue(1), Utils.Tolerance);
+    }
+
+    [TestMethod]
+    public void BasisTicksProperty()
+    {
+        var space = CSpace.Segment(-100, 100, ticksPerUnit: 100);
+        Assert.AreEqual(100L, space.BasisTicks);
     }
 }

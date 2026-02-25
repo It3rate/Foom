@@ -9,11 +9,11 @@ namespace NumbersCore.CoreConcepts.Complexity;
 /// "Communication between them is automatic. It requires no message-passing."
 ///
 /// Each Perspective computes tension (pressure) independently.
-/// When multiple perspectives operate on a shared substrate,
+/// When multiple perspectives operate on a shared substrate (in ticks),
 /// their pressures sum and the state converges.
 ///
-/// Generalizes Relation: where Relation had UnitDomain/UnotDomain/Relatedness,
-/// Perspective has its own CSpace, confidence weight, and axis mapping.
+/// Substrate and pressure are all in ticks (longs).
+/// Confidence (0..1) is the one double — it weights the pressure.
 /// </summary>
 public class Perspective
 {
@@ -26,7 +26,7 @@ public class Perspective
     /// Create a perspective.
     /// </summary>
     /// <param name="space">The complexity space this perspective uses.</param>
-    /// <param name="value">Current preferred state in this space.</param>
+    /// <param name="value">Current preferred state in this space (tick-based).</param>
     /// <param name="confidence">How strongly this perspective pushes (0..1).</param>
     /// <param name="axisMap">Maps local axis indices to substrate indices.
     /// axisMap[localAxis] = substrateIndex.</param>
@@ -47,11 +47,11 @@ public class Perspective
     }
 
     /// <summary>
-    /// Read the substrate through this perspective's lens.
+    /// Read the substrate (tick values) through this perspective's lens.
     /// </summary>
-    public CValue ReadFromSubstrate(double[] substrate)
+    public CValue ReadFromSubstrate(long[] substrate)
     {
-        var comps = new double[Space.Dims];
+        var comps = new long[Space.Dims];
         for (int i = 0; i < Space.Dims; i++)
             comps[i] = substrate[AxisMap[i]];
         return new CValue(Space, comps);
@@ -61,33 +61,36 @@ public class Perspective
     /// Compute what pressure this perspective exerts on the shared substrate.
     /// Each perspective pushes toward its preferred region (within its bounds).
     /// Stronger confidence = stronger push.
+    ///
+    /// Pressure is in ticks. Confidence (double) scales the tick magnitude.
     /// </summary>
-    public double[] ComputePressure(double[] substrate)
+    public long[] ComputePressure(long[] substrate)
     {
         // Read the substrate through our lens
         var localVal = ReadFromSubstrate(substrate);
 
-        // Compute tension: how far is the substrate from our valid range?
+        // Compute tension: how far is the substrate from our valid range? (in ticks)
         var tension = Tension.Compute(localVal);
 
-        // Convert tension to substrate-space pressure
-        var pressure = new double[substrate.Length];
+        // Convert tension to substrate-space pressure (ticks)
+        var pressure = new long[substrate.Length];
         for (int i = 0; i < tension.PerAxis.Length; i++)
         {
             var t = tension.PerAxis[i];
             if (t.Direction != 0)
             {
                 int subIdx = AxisMap[t.AxisIndex];
-                pressure[subIdx] += t.Direction * t.Magnitude * Confidence;
+                // Magnitude is in ticks, Confidence is 0..1 double
+                pressure[subIdx] += (long)(t.Direction * t.Magnitude * Confidence);
             }
         }
         return pressure;
     }
 
     /// <summary>
-    /// Get the residual tension of this perspective given a substrate state.
+    /// Get the residual tension of this perspective given a substrate state (ticks).
     /// </summary>
-    public Tension ResidualTension(double[] substrate)
+    public Tension ResidualTension(long[] substrate)
     {
         var localVal = ReadFromSubstrate(substrate);
         return Tension.Compute(localVal);
@@ -103,6 +106,8 @@ public class Perspective
 /// "The negotiated truth is the intersection of all valid regions."
 /// Each perspective applies its own constraints and pushes toward its own preferred region.
 /// The outcome emerges from the tension.
+///
+/// All state and pressure values are in ticks (longs).
 /// </summary>
 public static class Negotiation
 {
@@ -110,26 +115,28 @@ public static class Negotiation
     /// Negotiate across multiple perspectives to find a shared state.
     /// All perspectives compute pressure in parallel; pressures sum; state moves.
     /// No perspective inspects another.
+    ///
+    /// State, pressure, and threshold are all in ticks.
     /// </summary>
     /// <param name="perspectives">The perspectives to negotiate between.</param>
-    /// <param name="initial">Initial substrate state (one value per substrate axis).</param>
+    /// <param name="initial">Initial substrate state in ticks (one value per substrate axis).</param>
     /// <param name="maxIterations">Maximum iteration count.</param>
-    /// <param name="threshold">Convergence threshold (max change per iteration).</param>
+    /// <param name="threshold">Convergence threshold in ticks (max change per iteration).</param>
     /// <param name="damping">Damping factor to prevent oscillation (0..1, default 0.5).</param>
-    /// <returns>The converged substrate state and residual tensions per perspective.</returns>
-    public static (double[] State, Tension[] Residuals) Negotiate(
+    /// <returns>The converged substrate state (ticks) and residual tensions per perspective.</returns>
+    public static (long[] State, Tension[] Residuals) Negotiate(
         Perspective[] perspectives,
-        double[] initial,
+        long[] initial,
         int maxIterations = 100,
-        double threshold = 0.001,
+        long threshold = 1,
         double damping = 0.5)
     {
-        var state = (double[])initial.Clone();
+        var state = (long[])initial.Clone();
 
         for (int iter = 0; iter < maxIterations; iter++)
         {
-            // Collect pressure from ALL perspectives (parallel)
-            var totalPressure = new double[state.Length];
+            // Collect pressure from ALL perspectives (parallel, in ticks)
+            var totalPressure = new long[state.Length];
             foreach (var p in perspectives)
             {
                 var pressure = p.ComputePressure(state);
@@ -138,15 +145,15 @@ public static class Negotiation
             }
 
             // Apply combined pressure with damping
-            double maxDelta = 0.0;
+            long maxDelta = 0;
             for (int i = 0; i < state.Length; i++)
             {
-                double delta = totalPressure[i] * damping;
+                long delta = (long)(totalPressure[i] * damping);
                 state[i] += delta;
                 maxDelta = Math.Max(maxDelta, Math.Abs(delta));
             }
 
-            // Convergence check
+            // Convergence check (in ticks)
             if (maxDelta < threshold)
                 break;
         }

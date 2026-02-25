@@ -5,9 +5,11 @@ namespace NumbersCore.CoreConcepts.Complexity;
 /// It is the container for a value that can be pushed by external forces (Perspectives)
 /// and tracks its own history and validity over time.
 ///
+/// All values are tick-based (longs). Resolvers push in ticks.
+///
 /// Corresponds to the Box interface from the outline:
 ///   Dims      → Space.Dims
-///   Value     → Value (as CValue, with .ToTicks() for long[])
+///   Value     → Value (as CValue, with long[] Components)
 ///   Resolvers → Resolvers dictionary
 ///   History   → History list
 ///   Validity  → Validity (derived from Tension)
@@ -22,7 +24,7 @@ public class CBox
 
     /// <summary>
     /// External forces acting on this box. Each perspective pushes
-    /// the value toward its own preferred region.
+    /// the value toward its own preferred region (in ticks).
     /// </summary>
     public Dictionary<string, Perspective> Resolvers { get; } = new();
 
@@ -38,7 +40,7 @@ public class CBox
     public double Validity { get; private set; } = 1.0;
 
     /// <summary>
-    /// Current tension (error signal) of the value against its space bounds.
+    /// Current tension (error signal) of the value against its space bounds (in ticks).
     /// </summary>
     public Tension CurrentTension { get; private set; } = Tension.None;
 
@@ -66,19 +68,19 @@ public class CBox
     }
 
     /// <summary>
-    /// Advance one time step: apply resolver pressures, snap to bounds,
+    /// Advance one time step: apply resolver pressures (in ticks), snap to bounds,
     /// record history, update validity.
     /// </summary>
     public void Step(double damping = 0.5)
     {
-        var comps = (double[])Value.Components.Clone();
+        var comps = (long[])Value.Components.Clone();
 
-        // Apply resolver pressures
+        // Apply resolver pressures (all in ticks)
         foreach (var (name, perspective) in Resolvers)
         {
             var pressure = perspective.ComputePressure(comps);
             for (int i = 0; i < comps.Length; i++)
-                comps[i] += pressure[i] * damping;
+                comps[i] += (long)(pressure[i] * damping);
         }
 
         Value = new CValue(Space, comps, Value.Certainty).Snap();

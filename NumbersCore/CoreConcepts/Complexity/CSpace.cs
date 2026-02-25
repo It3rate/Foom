@@ -9,6 +9,9 @@ namespace NumbersCore.CoreConcepts.Complexity;
 /// Generalizes Domain: where Domain provides a single BasisFocal + MinMaxFocal,
 /// CSpace provides N axes each with their own bounds and resolution.
 /// Two CValues in the same CSpace instance share the same algebra.
+///
+/// All values in this space are stored as longs (ticks).
+/// The TicksPerUnit on each axis determines resolution.
 /// </summary>
 public class CSpace
 {
@@ -17,6 +20,12 @@ public class CSpace
     public AlgebraEntry[] Algebra { get; }
 
     public int Dims => Axes.Length;
+
+    /// <summary>
+    /// TicksPerUnit for the first axis — convenience for uniform-TPU spaces
+    /// (all factory-created spaces use the same TPU on every axis).
+    /// </summary>
+    public long BasisTicks => Axes[0].TicksPerUnit;
 
     public CSpace(string name, Axis[] axes, AlgebraEntry[] algebra)
     {
@@ -33,21 +42,22 @@ public class CSpace
         Dims - (lockedAxes?.Count ?? 0);
 
     /// <summary>
-    /// Create a zero value (all components 0) in this space.
+    /// Create a zero value (all components 0 ticks) in this space.
     /// </summary>
-    public CValue Zero() => new CValue(this, new double[Dims]);
+    public CValue Zero() => new CValue(this, new long[Dims]);
 
     /// <summary>
-    /// Create the multiplicative identity (1 on first direction=+1 axis, 0 elsewhere).
+    /// Create the multiplicative identity (TicksPerUnit on first direction=+1 axis, 0 elsewhere).
+    /// One unit = TicksPerUnit ticks.
     /// </summary>
     public CValue One()
     {
-        var comps = new double[Dims];
+        var comps = new long[Dims];
         for (int i = 0; i < Dims; i++)
         {
             if (Axes[i].Direction == 1)
             {
-                comps[i] = 1.0;
+                comps[i] = Axes[i].TicksPerUnit;
                 break;
             }
         }
@@ -55,7 +65,8 @@ public class CSpace
     }
 
     /// <summary>
-    /// Create a value with specific components.
+    /// Create a value with specific value-space components (doubles).
+    /// Each component is converted to ticks: (long)Math.Round(value * TicksPerUnit).
     /// </summary>
     public CValue Value(params double[] components)
     {
@@ -64,18 +75,29 @@ public class CSpace
         return new CValue(this, components);
     }
 
+    /// <summary>
+    /// Create a value with specific tick components (longs) directly.
+    /// </summary>
+    public CValue ValueFromTicks(params long[] ticks)
+    {
+        if (ticks.Length != Dims)
+            throw new ArgumentException($"Expected {Dims} tick components, got {ticks.Length}");
+        return new CValue(this, ticks);
+    }
+
     // ================================================================
     //  FACTORY METHODS — Named space constructors
     // ================================================================
 
     /// <summary>
-    /// 1 axis, resolution=1, bounded.
+    /// 1 axis, bounded.
     /// Algebra: value × value = value. (a * b = ab)
+    /// Bounds are in value space; converted to ticks internally.
     /// </summary>
-    public static CSpace Integer(double min = -1e15, double max = 1e15)
+    public static CSpace Integer(double min = -1e15, double max = 1e15, long ticksPerUnit = 1)
     {
         return new CSpace("integer",
-            new[] { new Axis("value", +1, min, max, ticksPerUnit: 1) },
+            new[] { new Axis("value", +1, min, max, ticksPerUnit: ticksPerUnit) },
             new[] { new AlgebraEntry(0, 0, 0, +1) }
         );
     }
@@ -84,10 +106,11 @@ public class CSpace
     /// 1 axis, cyclic. Clock arithmetic, remainders.
     /// Same algebra as integer, but wraps at modulus.
     /// </summary>
-    public static CSpace Modular(int modulus)
+    public static CSpace Modular(int modulus, long ticksPerUnit = 1)
     {
         return new CSpace("mod_" + modulus,
-            new[] { new Axis("value", +1, 0, modulus - 1, ticksPerUnit: 1, isCyclic: true, cyclePeriod: modulus) },
+            new[] { new Axis("value", +1, 0, modulus - 1, ticksPerUnit: ticksPerUnit,
+                isCyclic: true, cyclePeriod: modulus) },
             new[] { new AlgebraEntry(0, 0, 0, +1) }
         );
     }
@@ -118,13 +141,13 @@ public class CSpace
     ///
     /// Which is this table applied by the multiply loop.
     /// </summary>
-    public static CSpace Segment(double min = -1e15, double max = 1e15, long resolution = 1)
+    public static CSpace Segment(double min = -1e15, double max = 1e15, long ticksPerUnit = 1)
     {
         return new CSpace("segment",
             new[]
             {
-                new Axis("unot", -1, min, max, ticksPerUnit: resolution),
-                new Axis("unit", +1, min, max, ticksPerUnit: resolution),
+                new Axis("unot", -1, min, max, ticksPerUnit: ticksPerUnit),
+                new Axis("unit", +1, min, max, ticksPerUnit: ticksPerUnit),
             },
             new[]
             {
@@ -140,15 +163,15 @@ public class CSpace
     /// Same as segment, but the unot (i) axis is cyclic at 2π.
     /// For rotation/angle quantities where the imaginary axis wraps.
     /// </summary>
-    public static CSpace RotationalSegment(long resolution = 1000)
+    public static CSpace RotationalSegment(long ticksPerUnit = 1000)
     {
         return new CSpace("rotational_segment",
             new[]
             {
                 new Axis("unot", -1, double.NaN, double.NaN,
-                    ticksPerUnit: resolution, isCyclic: true, cyclePeriod: 2 * Math.PI),
+                    ticksPerUnit: ticksPerUnit, isCyclic: true, cyclePeriod: 2 * Math.PI),
                 new Axis("unit", +1, double.NaN, double.NaN,
-                    ticksPerUnit: resolution),
+                    ticksPerUnit: ticksPerUnit),
             },
             new[]
             {
@@ -165,13 +188,13 @@ public class CSpace
     /// Different algebra → different math → different space.
     /// Appears in special relativity (Minkowski metric).
     /// </summary>
-    public static CSpace SplitComplex()
+    public static CSpace SplitComplex(long ticksPerUnit = 1000)
     {
         return new CSpace("split-complex",
             new[]
             {
-                new Axis("j", -1, double.NaN, double.NaN, ticksPerUnit: 1000),
-                new Axis("1", +1, double.NaN, double.NaN, ticksPerUnit: 1000),
+                new Axis("j", -1, double.NaN, double.NaN, ticksPerUnit: ticksPerUnit),
+                new Axis("1", +1, double.NaN, double.NaN, ticksPerUnit: ticksPerUnit),
             },
             new[]
             {
@@ -188,13 +211,13 @@ public class CSpace
     /// multiply(a+bε, c+dε) = ac + (ad+bc)ε. The ε² term vanishes.
     /// Useful for automatic differentiation.
     /// </summary>
-    public static CSpace DualNumber()
+    public static CSpace DualNumber(long ticksPerUnit = 1000)
     {
         return new CSpace("dual",
             new[]
             {
-                new Axis("ε", -1, double.NaN, double.NaN, ticksPerUnit: 1000),
-                new Axis("1", +1, double.NaN, double.NaN, ticksPerUnit: 1000),
+                new Axis("ε", -1, double.NaN, double.NaN, ticksPerUnit: ticksPerUnit),
+                new Axis("1", +1, double.NaN, double.NaN, ticksPerUnit: ticksPerUnit),
             },
             new[]
             {
@@ -210,15 +233,15 @@ public class CSpace
     /// 4 axes: (1, i, j, k). i²=j²=k²=ijk=-1.
     /// 16 algebra entries. Same multiply() function, just more entries.
     /// </summary>
-    public static CSpace Quaternion()
+    public static CSpace Quaternion(long ticksPerUnit = 1000)
     {
         return new CSpace("quaternion",
             new[]
             {
-                new Axis("1", +1, double.NaN, double.NaN, ticksPerUnit: 1000),
-                new Axis("i", -1, double.NaN, double.NaN, ticksPerUnit: 1000),
-                new Axis("j", -1, double.NaN, double.NaN, ticksPerUnit: 1000),
-                new Axis("k", -1, double.NaN, double.NaN, ticksPerUnit: 1000),
+                new Axis("1", +1, double.NaN, double.NaN, ticksPerUnit: ticksPerUnit),
+                new Axis("i", -1, double.NaN, double.NaN, ticksPerUnit: ticksPerUnit),
+                new Axis("j", -1, double.NaN, double.NaN, ticksPerUnit: ticksPerUnit),
+                new Axis("k", -1, double.NaN, double.NaN, ticksPerUnit: ticksPerUnit),
             },
             new[]
             {
@@ -286,7 +309,7 @@ public class CSpace
     /// </summary>
     public static CValue Project(CValue val, CSpace target, int[] axisMap)
     {
-        var comps = new double[target.Dims];
+        var comps = new long[target.Dims];
         for (int i = 0; i < target.Dims; i++)
             comps[i] = val.Components[axisMap[i]];
         return new CValue(target, comps, val.Certainty);
@@ -295,15 +318,15 @@ public class CSpace
     /// <summary>
     /// Embed a value from a lower space into this (higher) space.
     /// axisMap[i] = which axis in the target this value's axis i maps to.
-    /// defaults provides the values for unmapped axes.
+    /// defaults provides the tick values for unmapped axes.
     /// </summary>
-    public static CValue Embed(CValue val, CSpace target, int[] axisMap, double[]? defaults = null)
+    public static CValue Embed(CValue val, CSpace target, int[] axisMap, long[]? defaults = null)
     {
-        var comps = defaults != null ? (double[])defaults.Clone() : new double[target.Dims];
+        var comps = defaults != null ? (long[])defaults.Clone() : new long[target.Dims];
         for (int i = 0; i < val.Space.Dims; i++)
             comps[axisMap[i]] = val.Components[i];
         return new CValue(target, comps, val.Certainty);
     }
 
-    public override string ToString() => $"{Name}[{Dims}D, {Algebra.Length} rules]";
+    public override string ToString() => $"{Name}[{Dims}D, {Algebra.Length} rules, tpu={BasisTicks}]";
 }

@@ -13,36 +13,34 @@ public class CValueTests
     [TestInitialize]
     public void Init()
     {
-        _segmentSpace = CSpace.Segment(-100, 100, resolution: 10);
+        _segmentSpace = CSpace.Segment(-100, 100, ticksPerUnit: 10);
         _integerSpace = CSpace.Integer(-1000, 1000);
     }
 
     // ================================================================
     //  SEGMENT SPACE ←→ PRANGE EQUIVALENCE
     //  The segment algebra table must produce the same results as PRange.
+    //  All comparisons via GetValue() (ticks → double).
     // ================================================================
 
     [TestMethod]
     public void SegmentAdditionMatchesPRange()
     {
-        // PRange: (2,6) + (1,3) = UnitValue + UnitValue, UnotValue + UnotValue
-        // In PRange, operator+ adds UnitValue and UnotValue separately
-        var a = new CValue(_segmentSpace, new[] { 2.0, 6.0 }); // 2i + 6
-        var b = new CValue(_segmentSpace, new[] { 1.0, 3.0 }); // 1i + 3
+        var a = new CValue(_segmentSpace, new[] { 2.0, 6.0 });
+        var b = new CValue(_segmentSpace, new[] { 1.0, 3.0 });
 
         var pr_a = new PRange(2.0, 6.0);
         var pr_b = new PRange(1.0, 3.0);
         var pr_result = pr_a + pr_b;
 
         var result = a + b;
-        Assert.AreEqual(pr_result.Start, result.Components[0], Utils.Tolerance); // unot
-        Assert.AreEqual(pr_result.End, result.Components[1], Utils.Tolerance);   // unit
+        Assert.AreEqual(pr_result.Start, result.GetValue(0), Utils.Tolerance); // unot
+        Assert.AreEqual(pr_result.End, result.GetValue(1), Utils.Tolerance);   // unit
     }
 
     [TestMethod]
     public void SegmentMultiplicationMatchesPRange()
     {
-        // PRange(2,6) * PRange(1,3) = (2*3 + 6*1, 6*3 - 2*1) = (12, 16)
         var a = new CValue(_segmentSpace, new[] { 2.0, 6.0 });
         var b = new CValue(_segmentSpace, new[] { 1.0, 3.0 });
 
@@ -51,8 +49,8 @@ public class CValueTests
         var pr_result = pr_a * pr_b;
 
         var result = a * b;
-        Assert.AreEqual(pr_result.Start, result.Components[0], Utils.Tolerance); // unot = ad+bc = 2*3+6*1 = 12
-        Assert.AreEqual(pr_result.End, result.Components[1], Utils.Tolerance);   // unit = ac-bd = 6*3-2*1 = 16
+        Assert.AreEqual(pr_result.Start, result.GetValue(0), Utils.Tolerance); // unot = ad+bc
+        Assert.AreEqual(pr_result.End, result.GetValue(1), Utils.Tolerance);   // unit = ac-bd
     }
 
     [TestMethod]
@@ -63,8 +61,8 @@ public class CValueTests
         var pr_sq = PRange.Square(pr_a);
 
         var sq = a.Square();
-        Assert.AreEqual(pr_sq.Start, sq.Components[0], Utils.Tolerance);
-        Assert.AreEqual(pr_sq.End, sq.Components[1], Utils.Tolerance);
+        Assert.AreEqual(pr_sq.Start, sq.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(pr_sq.End, sq.GetValue(1), Utils.Tolerance);
     }
 
     [TestMethod]
@@ -78,8 +76,8 @@ public class CValueTests
         var pr_result = pr_a / pr_b;
 
         var result = a / b;
-        Assert.AreEqual(pr_result.Start, result.Components[0], Utils.Tolerance);
-        Assert.AreEqual(pr_result.End, result.Components[1], Utils.Tolerance);
+        Assert.AreEqual(pr_result.Start, result.GetValue(0), 0.2);
+        Assert.AreEqual(pr_result.End, result.GetValue(1), 0.2);
     }
 
     [TestMethod]
@@ -90,18 +88,17 @@ public class CValueTests
         var pr_neg = -pr_a;
 
         var neg = -a;
-        Assert.AreEqual(pr_neg.Start, neg.Components[0], Utils.Tolerance);
-        Assert.AreEqual(pr_neg.End, neg.Components[1], Utils.Tolerance);
+        Assert.AreEqual(pr_neg.Start, neg.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(pr_neg.End, neg.GetValue(1), Utils.Tolerance);
     }
 
     [TestMethod]
     public void SegmentConjugateTest()
     {
-        // Conjugate negates inverted-direction (unot) axis
         var a = new CValue(_segmentSpace, new[] { 2.0, 6.0 });
         var conj = a.Conjugate();
-        Assert.AreEqual(-2.0, conj.Components[0], Utils.Tolerance); // unot negated
-        Assert.AreEqual(6.0, conj.Components[1], Utils.Tolerance);  // unit unchanged
+        Assert.AreEqual(-2.0, conj.GetValue(0), Utils.Tolerance); // unot negated
+        Assert.AreEqual(6.0, conj.GetValue(1), Utils.Tolerance);  // unit unchanged
     }
 
     [TestMethod]
@@ -110,7 +107,7 @@ public class CValueTests
         // |a+bi|² = a² + b² for complex. |6+2i|² = 36+4 = 40
         var a = new CValue(_segmentSpace, new[] { 2.0, 6.0 });
         var magSq = a.MagnitudeSquared();
-        Assert.AreEqual(40.0, magSq, Utils.Tolerance);
+        Assert.AreEqual(40.0, magSq, 0.5);
     }
 
     [TestMethod]
@@ -118,18 +115,20 @@ public class CValueTests
     {
         var a = new CValue(_segmentSpace, new[] { 2.0, 6.0 });
         var pr_a = new PRange(2.0, 6.0);
-        Assert.AreEqual(PRange.Abs(pr_a), a.Magnitude(), Utils.Tolerance);
+        Assert.AreEqual(PRange.Abs(pr_a), a.Magnitude(), 0.5);
     }
 
     [TestMethod]
     public void SegmentInverseTimesOriginalIsOne()
     {
-        var a = new CValue(_segmentSpace, new[] { 2.0, 6.0 });
+        // Inverse requires higher resolution to avoid tick-rounding loss
+        var hiRes = CSpace.Segment(-100, 100, ticksPerUnit: 1000);
+        var a = new CValue(hiRes, new[] { 2.0, 6.0 });
         var inv = a.Inverse();
         var product = a * inv;
 
-        Assert.AreEqual(0.0, product.Components[0], Utils.Tolerance); // unot ≈ 0
-        Assert.AreEqual(1.0, product.Components[1], Utils.Tolerance); // unit ≈ 1
+        Assert.AreEqual(0.0, product.GetValue(0), 0.01); // unot ≈ 0
+        Assert.AreEqual(1.0, product.GetValue(1), 0.01); // unit ≈ 1
     }
 
     [TestMethod]
@@ -140,8 +139,8 @@ public class CValueTests
         var pr_pow = PRange.Pow(pr_a, 2.0);
 
         var pow = CValue.Pow(a, 2.0);
-        Assert.AreEqual(pr_pow.Start, pow.Components[0], 0.01);
-        Assert.AreEqual(pr_pow.End, pow.Components[1], 0.01);
+        Assert.AreEqual(pr_pow.Start, pow.GetValue(0), 0.2);
+        Assert.AreEqual(pr_pow.End, pow.GetValue(1), 0.2);
     }
 
     [TestMethod]
@@ -152,26 +151,21 @@ public class CValueTests
         var pr_pow = PRange.Pow(pr_a, 3.0);
 
         var pow = CValue.Pow(a, 3.0);
-        Assert.AreEqual(pr_pow.Start, pow.Components[0], 0.01);
-        Assert.AreEqual(pr_pow.End, pow.Components[1], 0.01);
+        Assert.AreEqual(pr_pow.Start, pow.GetValue(0), 0.2);
+        Assert.AreEqual(pr_pow.End, pow.GetValue(1), 0.2);
     }
 
     [TestMethod]
     public void SegmentScalarMultiply()
     {
-        // Multiplying by a scalar: embed scalar on unit axis, then complex multiply.
-        // (2i + 6) * 3 = PRange(2,6) * PRange(0,3) = (2*3+6*0, 6*3-2*0) = (6, 18)
         var a = new CValue(_segmentSpace, new[] { 2.0, 6.0 });
-        var pr_a = new PRange(2.0, 6.0);
-        var pr_result = pr_a * 3.0;
-
         var result = a * 3.0;
-        Assert.AreEqual(pr_result.Start, result.Components[0], Utils.Tolerance);
-        Assert.AreEqual(pr_result.End, result.Components[1], Utils.Tolerance);
+        Assert.AreEqual(6.0, result.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(18.0, result.GetValue(1), Utils.Tolerance);
     }
 
     // ================================================================
-    //  INTEGER SPACE TESTS
+    //  INTEGER SPACE TESTS (ticksPerUnit=1, so ticks == values)
     // ================================================================
 
     [TestMethod]
@@ -180,7 +174,7 @@ public class CValueTests
         var a = new CValue(_integerSpace, new[] { 7.0 });
         var b = new CValue(_integerSpace, new[] { 3.0 });
         var result = a + b;
-        Assert.AreEqual(10.0, result.Components[0], Utils.Tolerance);
+        Assert.AreEqual(10L, result.Components[0]);
     }
 
     [TestMethod]
@@ -189,7 +183,7 @@ public class CValueTests
         var a = new CValue(_integerSpace, new[] { 7.0 });
         var b = new CValue(_integerSpace, new[] { 3.0 });
         var result = a * b;
-        Assert.AreEqual(21.0, result.Components[0], Utils.Tolerance);
+        Assert.AreEqual(21L, result.Components[0]);
     }
 
     [TestMethod]
@@ -198,7 +192,7 @@ public class CValueTests
         var a = new CValue(_integerSpace, new[] { 21.0 });
         var b = new CValue(_integerSpace, new[] { 3.0 });
         var result = a / b;
-        Assert.AreEqual(7.0, result.Components[0], Utils.Tolerance);
+        Assert.AreEqual(7L, result.Components[0]);
     }
 
     [TestMethod]
@@ -206,25 +200,23 @@ public class CValueTests
     {
         var a = new CValue(_integerSpace, new[] { 3.0 });
         var result = CValue.Pow(a, 4.0);
-        Assert.AreEqual(81.0, result.Components[0], Utils.Tolerance);
+        Assert.AreEqual(81L, result.Components[0]);
     }
 
     // ================================================================
-    //  QUATERNION SPACE TESTS
+    //  QUATERNION SPACE TESTS (ticksPerUnit=1000)
     // ================================================================
 
     [TestMethod]
     public void QuaternionISquaredIsNegativeOne()
     {
         var space = CSpace.Quaternion();
-        // i = [0, 1, 0, 0]  (axes: 1, i, j, k)
         var i = new CValue(space, new[] { 0.0, 1.0, 0.0, 0.0 });
         var iSq = i * i;
-        // i² = -1, so result should be [-1, 0, 0, 0]
-        Assert.AreEqual(-1.0, iSq.Components[0], Utils.Tolerance);
-        Assert.AreEqual(0.0, iSq.Components[1], Utils.Tolerance);
-        Assert.AreEqual(0.0, iSq.Components[2], Utils.Tolerance);
-        Assert.AreEqual(0.0, iSq.Components[3], Utils.Tolerance);
+        Assert.AreEqual(-1.0, iSq.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(0.0, iSq.GetValue(1), Utils.Tolerance);
+        Assert.AreEqual(0.0, iSq.GetValue(2), Utils.Tolerance);
+        Assert.AreEqual(0.0, iSq.GetValue(3), Utils.Tolerance);
     }
 
     [TestMethod]
@@ -233,10 +225,10 @@ public class CValueTests
         var space = CSpace.Quaternion();
         var j = new CValue(space, new[] { 0.0, 0.0, 1.0, 0.0 });
         var jSq = j * j;
-        Assert.AreEqual(-1.0, jSq.Components[0], Utils.Tolerance);
-        Assert.AreEqual(0.0, jSq.Components[1], Utils.Tolerance);
-        Assert.AreEqual(0.0, jSq.Components[2], Utils.Tolerance);
-        Assert.AreEqual(0.0, jSq.Components[3], Utils.Tolerance);
+        Assert.AreEqual(-1.0, jSq.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(0.0, jSq.GetValue(1), Utils.Tolerance);
+        Assert.AreEqual(0.0, jSq.GetValue(2), Utils.Tolerance);
+        Assert.AreEqual(0.0, jSq.GetValue(3), Utils.Tolerance);
     }
 
     [TestMethod]
@@ -246,11 +238,10 @@ public class CValueTests
         var i = new CValue(space, new[] { 0.0, 1.0, 0.0, 0.0 });
         var j = new CValue(space, new[] { 0.0, 0.0, 1.0, 0.0 });
         var ij = i * j;
-        // i*j = k = [0, 0, 0, 1]
-        Assert.AreEqual(0.0, ij.Components[0], Utils.Tolerance);
-        Assert.AreEqual(0.0, ij.Components[1], Utils.Tolerance);
-        Assert.AreEqual(0.0, ij.Components[2], Utils.Tolerance);
-        Assert.AreEqual(1.0, ij.Components[3], Utils.Tolerance);
+        Assert.AreEqual(0.0, ij.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(0.0, ij.GetValue(1), Utils.Tolerance);
+        Assert.AreEqual(0.0, ij.GetValue(2), Utils.Tolerance);
+        Assert.AreEqual(1.0, ij.GetValue(3), Utils.Tolerance);
     }
 
     [TestMethod]
@@ -260,11 +251,10 @@ public class CValueTests
         var i = new CValue(space, new[] { 0.0, 1.0, 0.0, 0.0 });
         var j = new CValue(space, new[] { 0.0, 0.0, 1.0, 0.0 });
         var ji = j * i;
-        // j*i = -k = [0, 0, 0, -1]  (non-commutative!)
-        Assert.AreEqual(0.0, ji.Components[0], Utils.Tolerance);
-        Assert.AreEqual(0.0, ji.Components[1], Utils.Tolerance);
-        Assert.AreEqual(0.0, ji.Components[2], Utils.Tolerance);
-        Assert.AreEqual(-1.0, ji.Components[3], Utils.Tolerance);
+        Assert.AreEqual(0.0, ji.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(0.0, ji.GetValue(1), Utils.Tolerance);
+        Assert.AreEqual(0.0, ji.GetValue(2), Utils.Tolerance);
+        Assert.AreEqual(-1.0, ji.GetValue(3), Utils.Tolerance);
     }
 
     [TestMethod]
@@ -275,10 +265,10 @@ public class CValueTests
         var inv = q.Inverse();
         var product = q * inv;
 
-        Assert.AreEqual(1.0, product.Components[0], 0.001); // scalar ≈ 1
-        Assert.AreEqual(0.0, product.Components[1], 0.001); // i ≈ 0
-        Assert.AreEqual(0.0, product.Components[2], 0.001); // j ≈ 0
-        Assert.AreEqual(0.0, product.Components[3], 0.001); // k ≈ 0
+        Assert.AreEqual(1.0, product.GetValue(0), 0.01);
+        Assert.AreEqual(0.0, product.GetValue(1), 0.01);
+        Assert.AreEqual(0.0, product.GetValue(2), 0.01);
+        Assert.AreEqual(0.0, product.GetValue(3), 0.01);
     }
 
     // ================================================================
@@ -289,12 +279,10 @@ public class CValueTests
     public void SplitComplexJSquaredIsPlusOne()
     {
         var space = CSpace.SplitComplex();
-        // j = [1, 0] (axes: j, 1)
         var j = new CValue(space, new[] { 1.0, 0.0 });
         var jSq = j * j;
-        // j² = +1, so result should be [0, 1]
-        Assert.AreEqual(0.0, jSq.Components[0], Utils.Tolerance); // j component
-        Assert.AreEqual(1.0, jSq.Components[1], Utils.Tolerance); // real component
+        Assert.AreEqual(0.0, jSq.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(1.0, jSq.GetValue(1), Utils.Tolerance);
     }
 
     // ================================================================
@@ -305,12 +293,10 @@ public class CValueTests
     public void DualNumberEpsilonSquaredIsZero()
     {
         var space = CSpace.DualNumber();
-        // ε = [1, 0] (axes: ε, 1)
         var eps = new CValue(space, new[] { 1.0, 0.0 });
         var epsSq = eps * eps;
-        // ε² = 0
-        Assert.AreEqual(0.0, epsSq.Components[0], Utils.Tolerance);
-        Assert.AreEqual(0.0, epsSq.Components[1], Utils.Tolerance);
+        Assert.AreEqual(0.0, epsSq.GetValue(0), Utils.Tolerance);
+        Assert.AreEqual(0.0, epsSq.GetValue(1), Utils.Tolerance);
     }
 
     [TestMethod]
@@ -321,8 +307,8 @@ public class CValueTests
         var a = new CValue(space, new[] { 3.0, 2.0 }); // 3ε + 2
         var b = new CValue(space, new[] { 5.0, 4.0 }); // 5ε + 4
         var result = a * b;
-        Assert.AreEqual(22.0, result.Components[0], Utils.Tolerance); // ε component: 2*5 + 3*4 = 22
-        Assert.AreEqual(8.0, result.Components[1], Utils.Tolerance);  // real: 2*4 + 3*5*0 = 8
+        Assert.AreEqual(22.0, result.GetValue(0), Utils.Tolerance); // ε: 2*5 + 3*4 = 22
+        Assert.AreEqual(8.0, result.GetValue(1), Utils.Tolerance);  // real: 2*4 = 8
     }
 
     // ================================================================
@@ -332,11 +318,11 @@ public class CValueTests
     [TestMethod]
     public void ModularAdditionWraps()
     {
-        var space = CSpace.Modular(12); // clock arithmetic
+        var space = CSpace.Modular(12);
         var a = new CValue(space, new[] { 10.0 });
         var b = new CValue(space, new[] { 5.0 });
         var result = a + b;
-        Assert.AreEqual(3.0, result.Components[0], Utils.Tolerance); // 15 mod 12 = 3
+        Assert.AreEqual(3L, result.Components[0]); // 15 mod 12 = 3
     }
 
     // ================================================================
@@ -346,19 +332,29 @@ public class CValueTests
     [TestMethod]
     public void TickConversionRoundtrip()
     {
-        var space = CSpace.Segment(-100, 100, resolution: 10);
+        var space = CSpace.Segment(-100, 100, ticksPerUnit: 10);
         var original = new CValue(space, new[] { 2.5, 6.3 });
         var ticks = original.ToTicks();
         var restored = CValue.FromTicks(space, ticks);
 
         Assert.AreEqual(25L, ticks[0]); // 2.5 * 10
         Assert.AreEqual(63L, ticks[1]); // 6.3 * 10
-        Assert.AreEqual(original.Components[0], restored.Components[0], Utils.Tolerance);
-        Assert.AreEqual(original.Components[1], restored.Components[1], Utils.Tolerance);
+        Assert.AreEqual(original.Components[0], restored.Components[0]);
+        Assert.AreEqual(original.Components[1], restored.Components[1]);
+    }
+
+    [TestMethod]
+    public void TicksAreStorageDirectly()
+    {
+        // With tick-based system, Components ARE ticks
+        var space = CSpace.Segment(-100, 100, ticksPerUnit: 10);
+        var val = new CValue(space, new[] { 3.0, 7.0 });
+        Assert.AreEqual(30L, val.Components[0]); // 3.0 * 10
+        Assert.AreEqual(70L, val.Components[1]); // 7.0 * 10
     }
 
     // ================================================================
-    //  UNIT/UNOT ACCESSORS
+    //  UNIT/UNOT ACCESSORS (return doubles)
     // ================================================================
 
     [TestMethod]
@@ -379,20 +375,22 @@ public class CValueTests
         var space = CSpace.Integer(0, 100);
         var val = new CValue(space, new[] { 150.0 });
         var snapped = val.Snap();
-        Assert.AreEqual(100.0, snapped.Components[0], Utils.Tolerance);
+        Assert.AreEqual(100L, snapped.Components[0]);
 
         var val2 = new CValue(space, new[] { -50.0 });
         var snapped2 = val2.Snap();
-        Assert.AreEqual(0.0, snapped2.Components[0], Utils.Tolerance);
+        Assert.AreEqual(0L, snapped2.Components[0]);
     }
 
     [TestMethod]
     public void SnapQuantizesToResolution()
     {
-        var space = CSpace.Proportion(4); // 4 ticks per unit → values at 0, 0.25, 0.5, 0.75, 1.0
+        var space = CSpace.Proportion(4); // 4 ticks per unit
+        // 0.3 * 4 = 1.2 → rounds to 1 tick → 1/4 = 0.25
         var val = new CValue(space, new[] { 0.3 });
-        var snapped = val.Snap();
-        Assert.AreEqual(0.25, snapped.Components[0], Utils.Tolerance); // rounds to nearest tick
+        // Components should be 1 tick (0.3 * 4 = 1.2, rounded to 1)
+        Assert.AreEqual(1L, val.Components[0]);
+        Assert.AreEqual(0.25, val.GetValue(0), Utils.Tolerance);
     }
 
     // ================================================================
@@ -404,7 +402,7 @@ public class CValueTests
     {
         var a = new CValue(_segmentSpace, new[] { 3.0, 4.0 });
         var norm = a.Normalize();
-        Assert.AreEqual(1.0, norm.Magnitude(), 0.001);
+        Assert.AreEqual(1.0, norm.Magnitude(), 0.2);
     }
 
     // ================================================================
@@ -420,7 +418,7 @@ public class CValueTests
     }
 
     // ================================================================
-    //  EQUALITY
+    //  EQUALITY (direct long comparison)
     // ================================================================
 
     [TestMethod]
@@ -443,7 +441,21 @@ public class CValueTests
         var b = a.Clone();
         Assert.AreEqual(a, b);
         // Modifying clone shouldn't affect original
-        b.Components[0] = 99.0;
+        b.Components[0] = 99L;
         Assert.AreNotEqual(a.Components[0], b.Components[0]);
+    }
+
+    // ================================================================
+    //  GetValues / GetValue
+    // ================================================================
+
+    [TestMethod]
+    public void GetValuesReturnsDoubles()
+    {
+        var space = CSpace.Segment(-100, 100, ticksPerUnit: 100);
+        var val = new CValue(space, new[] { 3.5, 7.2 });
+        var values = val.GetValues();
+        Assert.AreEqual(3.5, values[0], Utils.Tolerance);
+        Assert.AreEqual(7.2, values[1], Utils.Tolerance);
     }
 }

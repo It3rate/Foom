@@ -14,21 +14,21 @@ public class TensionTests
         var tension = Tension.Compute(val);
 
         Assert.IsTrue(tension.IsValid);
-        Assert.AreEqual(0.0, tension.Total, Utils.Tolerance);
+        Assert.AreEqual(0L, tension.Total);
         Assert.AreEqual(0, tension.PerAxis[0].Direction);
     }
 
     [TestMethod]
     public void ValueAboveMaxHasTensionPushingDown()
     {
-        var space = CSpace.Integer(0, 100);
+        var space = CSpace.Integer(0, 100); // TPU=1, so ticks == values
         var val = new CValue(space, new[] { 120.0 });
         var tension = Tension.Compute(val);
 
         Assert.IsFalse(tension.IsValid);
-        Assert.AreEqual(20.0, tension.Total, Utils.Tolerance);
-        Assert.AreEqual(-1, tension.PerAxis[0].Direction); // push down
-        Assert.AreEqual(20.0, tension.PerAxis[0].Magnitude, Utils.Tolerance);
+        Assert.AreEqual(20L, tension.Total);
+        Assert.AreEqual(-1, tension.PerAxis[0].Direction);
+        Assert.AreEqual(20L, tension.PerAxis[0].Magnitude);
     }
 
     [TestMethod]
@@ -39,28 +39,24 @@ public class TensionTests
         var tension = Tension.Compute(val);
 
         Assert.IsFalse(tension.IsValid);
-        Assert.AreEqual(30.0, tension.Total, Utils.Tolerance);
-        Assert.AreEqual(+1, tension.PerAxis[0].Direction); // push up
-        Assert.AreEqual(30.0, tension.PerAxis[0].Magnitude, Utils.Tolerance);
+        Assert.AreEqual(30L, tension.Total);
+        Assert.AreEqual(+1, tension.PerAxis[0].Direction);
+        Assert.AreEqual(30L, tension.PerAxis[0].Magnitude);
     }
 
     [TestMethod]
     public void MultidimensionalTension()
     {
-        var space = CSpace.Segment(0, 10);
-        // Both axes bounded [0..10]
+        var space = CSpace.Segment(0, 10); // TPU=1
         var val = new CValue(space, new[] { -5.0, 15.0 });
         var tension = Tension.Compute(val);
 
         Assert.IsFalse(tension.IsValid);
-        // unot axis: -5 is 5 below min of 0
-        Assert.AreEqual(5.0, tension.PerAxis[0].Magnitude, Utils.Tolerance);
+        Assert.AreEqual(5L, tension.PerAxis[0].Magnitude);
         Assert.AreEqual(+1, tension.PerAxis[0].Direction);
-        // unit axis: 15 is 5 above max of 10
-        Assert.AreEqual(5.0, tension.PerAxis[1].Magnitude, Utils.Tolerance);
+        Assert.AreEqual(5L, tension.PerAxis[1].Magnitude);
         Assert.AreEqual(-1, tension.PerAxis[1].Direction);
-        // Total tension = 5 + 5 = 10
-        Assert.AreEqual(10.0, tension.Total, Utils.Tolerance);
+        Assert.AreEqual(10L, tension.Total);
     }
 
     [TestMethod]
@@ -76,10 +72,10 @@ public class TensionTests
         var t2 = Tension.Compute(slightlyOut);
         var t3 = Tension.Compute(wayOut);
 
-        Assert.AreEqual(1.0, t1.Validity, Utils.Tolerance); // perfect
+        Assert.AreEqual(1.0, t1.Validity, Utils.Tolerance);
         Assert.IsTrue(t2.Validity < t1.Validity);
         Assert.IsTrue(t3.Validity < t2.Validity);
-        Assert.IsTrue(t3.Validity > 0); // never actually zero
+        Assert.IsTrue(t3.Validity > 0);
     }
 
     [TestMethod]
@@ -89,8 +85,8 @@ public class TensionTests
         var val = new CValue(space, new[] { -2.0, 50.0 }); // unot: 2 off, unit: 40 off
         var tension = Tension.Compute(val);
 
-        Assert.AreEqual(1, tension.Worst.AxisIndex); // unit axis is worse
-        Assert.AreEqual(40.0, tension.Worst.Magnitude, Utils.Tolerance);
+        Assert.AreEqual(1, tension.Worst.AxisIndex);
+        Assert.AreEqual(40L, tension.Worst.Magnitude);
     }
 
     [TestMethod]
@@ -105,22 +101,22 @@ public class TensionTests
     [TestMethod]
     public void UnboundedAxesNeverHaveTension()
     {
-        var space = CSpace.Segment(); // default: NaN bounds
+        var space = CSpace.Segment(); // default: unbounded (long.Min/Max)
         var val = new CValue(space, new[] { 999999.0, -999999.0 });
         var tension = Tension.Compute(val);
         Assert.IsTrue(tension.IsValid);
-        Assert.AreEqual(0.0, tension.Total, Utils.Tolerance);
+        Assert.AreEqual(0L, tension.Total);
     }
 
     [TestMethod]
     public void ProportionOutOfRangeDetected()
     {
-        var space = CSpace.Proportion(100);
-        // 1.2 is 0.2 past the max of 1.0
+        var space = CSpace.Proportion(100); // TPU=100, bounds [0..100] ticks
+        // 1.2 → 120 ticks, max = 100 ticks → 20 ticks over
         var val = new CValue(space, new[] { 1.2 });
         var tension = Tension.Compute(val);
         Assert.IsFalse(tension.IsValid);
-        Assert.AreEqual(0.2, tension.PerAxis[0].Magnitude, 0.001);
-        Assert.AreEqual(-1, tension.PerAxis[0].Direction); // push down
+        Assert.AreEqual(20L, tension.PerAxis[0].Magnitude);
+        Assert.AreEqual(-1, tension.PerAxis[0].Direction);
     }
 }

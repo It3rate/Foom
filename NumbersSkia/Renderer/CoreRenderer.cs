@@ -4,7 +4,6 @@ using NumbersSkia.Mappers;
 using NumbersCore.Primitives;
 using SkiaSharp;
 using System;
-using Xamarin.Forms;
 
 namespace NumbersSkia.Renderer;
 public class CoreRenderer

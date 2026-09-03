@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NumbersTutorial", "NumbersT
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WinFoom", "WinFoom\WinFoom.csproj", "{25FA7221-9C81-4981-86DA-25ED04B42452}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Foom.Browser", "Foom.Browser\Foom.Browser.csproj", "{D54099E3-7DF3-45A8-A699-923901D48F0E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -53,6 +55,10 @@ Global
 		{25FA7221-9C81-4981-86DA-25ED04B42452}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{25FA7221-9C81-4981-86DA-25ED04B42452}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{25FA7221-9C81-4981-86DA-25ED04B42452}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D54099E3-7DF3-45A8-A699-923901D48F0E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D54099E3-7DF3-45A8-A699-923901D48F0E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D54099E3-7DF3-45A8-A699-923901D48F0E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D54099E3-7DF3-45A8-A699-923901D48F0E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

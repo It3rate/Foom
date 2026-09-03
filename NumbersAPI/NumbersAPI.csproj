@@ -7,10 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Xamarin.Forms" Version="5.0.0.2622" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\NumbersCore\NumbersCore.csproj" />
   </ItemGroup>
 

@@ -9,6 +9,8 @@ using System.IO;
 
 public class SKImageMapper : SKMapper
 {
+    public static Func<string, SKBitmap?>? BitmapLoader { get; set; }
+
     public SKRect Bounds { get; set; }
     public Focal AspectRatio => (Focal)MathElement;
     public SKBitmap Bitmap { get; set; }
@@ -22,12 +24,17 @@ public class SKImageMapper : SKMapper
 
     public void SetBitmap(string imageName)
     {
+        Bitmap = BitmapLoader?.Invoke(imageName);
         string appDirectory = AppDomain.CurrentDomain.BaseDirectory;
         string imageFolder = "Images";
         _path = Path.Combine(appDirectory, imageFolder, imageName);
-        if (_path != null && _path != "" && File.Exists(_path))
+        if (Bitmap == null && _path != null && _path != "" && File.Exists(_path))
         {
             Bitmap = SKBitmap.Decode(_path);
+        }
+
+        if (Bitmap != null)
+        {
             AspectRatio.Reset(Bitmap.Width, Bitmap.Height);
             var w = Bitmap.Width;
             var h = Bitmap.Height;

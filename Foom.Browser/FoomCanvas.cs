@@ -14,7 +14,7 @@ namespace Foom.Browser;
 
 internal sealed class FoomCanvas : Control
 {
-    public const float LogicalWidth = 1200f;
+    public const float LogicalWidth = 1600f;
     public const float LogicalHeight = 880f;
     private const float ContentTopInset = 28f;
 
